@@ -90,7 +90,8 @@
 				"expo-build-properties",
 				{
 					"android": {
-						"usesCleartextTraffic": true
+						"usesCleartextTraffic": true,
+						"useLegacyPackaging": true
 					},
 					"ios": {
 						"enableSceneSupport": true

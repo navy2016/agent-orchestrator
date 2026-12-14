@@ -36,6 +36,14 @@ if (provided && path.resolve(provided) !== target) {
 }
 
 module.exports = ({ config }) => {
+	if (process.env.AO_ANDROID_RUNTIME_PREVIEW === "1") {
+		config = {
+			...config,
+			name: "AO Local Runtime Preview",
+			android: { ...config.android, package: "aoagents.dev.localruntime" },
+			updates: { ...config.updates, enabled: false },
+		};
+	}
 	// Locally the env var is unset and the file is meant to be sitting in the
 	// checkout. When it is not (a fresh clone, or anyone who only needs the
 	// Android app to build), the config above still points at it and `expo

@@ -1,18 +1,13 @@
 # Agent Orchestrator — Mobile
 
-Expo (expo-router) mobile supervisor for Agent Orchestrator. Two native tabs, Workers and
-Projects, with Pull Requests, Settings, and Notifications in their headers and a **New task**
-button in the tab bar, plus a Chat-first spawn flow, a native conversation surface, the existing live terminal, and a
-preview browser. Chat sessions expose durable history,
-streaming activity, approvals, provider controls, attachments, voice input, and a plain
-worktree-shell escape hatch. It is a **thin client**: it talks to the Orchestrator daemon running on your
-computer through the endpoints advertised by the desktop pairing offer. It never runs agents itself.
+Expo (expo-router) mobile app for Agent Orchestrator. Its Workers and Projects tabs, Pull Requests, Settings and Notifications provide a Chat-first spawn flow, native conversation surface, live terminal, preview browser, durable history, streaming activity, approvals, provider controls, attachments and voice input. It is a thin supervisor when paired with a computer or Cloud. Android builds include an experimental on-device Ubuntu runtime for the AO daemon and coding agents, without requiring a desktop or an Orchestrator Cloud account. Android installation and agent execution still need device verification.
 
 > **Development builds only — Expo Go is not supported.** The app depends on native modules,
 > so it must be compiled onto the device (`npx expo run:ios|run:android`). Expo Go can't load
 > it; don't file bugs from it.
 
 - [How the phone reaches your machine](#how-the-phone-reaches-your-machine)
+- [Orchestrator running on Android](#orchestrator-running-on-android)
 - [Orchestrator Cloud](#orchestrator-cloud)
 - [Prerequisites](#prerequisites)
 - [Install](#install)
@@ -47,6 +42,16 @@ desktop source contains an automatic secure-pairing attempt, but fresh configura
 report no secure-pairing availability while the mode is off, and current v2 endpoint data
 do not establish a verified working path. Use a managed HTTPS endpoint whose pairing
 record is marked `secure: true` for remote access. Background: [`docs/adr/0001-lan-listener-for-mobile.md`](../../docs/adr/0001-lan-listener-for-mobile.md).
+
+## Orchestrator running on Android
+
+The Android development and preview profiles contain a Linux ARM64 AO daemon and the MIT licensed TAWCROOT execution engine. From onboarding or **Settings → Engine and runtime environment**, install Ubuntu 24.04 into AO's private app storage. Setup downloads Ubuntu Base and Node.js 24, verifies each archive's SHA-256, then installs Git, tmux, Python and Qwen Code. Keep several gigabytes free; first setup needs internet access.
+
+After setup, start the engine. AO keeps its daemon alive in a foreground service and stores projects and sessions in the Ubuntu environment. Select **Enable Mobile API and connect** to pair the phone app with its local daemon. This opens the existing password protected Mobile API over Wi-Fi; it uses plaintext HTTP and is intended for trusted networks. Stop AO to close the listener. The service does not start automatically after a reboot; start it again from Settings.
+
+The Android runtime preview targets Android 10 or newer on 64-bit ARM devices and Ubuntu 24.04. It requires device testing before production use. Android shares loopback between apps: other apps with network access can reach the daemon's unauthenticated local control listener, even while the Mobile API is off. Use throwaway projects and credentials until app-private transport is implemented. The local Linux home and projects are inside AO's app storage; importing an existing Android Documents or Downloads folder is not available yet. AO runs without a desktop or Orchestrator Cloud, but model providers such as Qwen may still require internet access. Local model inference and model weights are not included.
+
+The design and runtime lifecycle are documented in [`docs/android-on-device-linux.md`](docs/android-on-device-linux.md).
 
 ## Orchestrator Cloud
 
@@ -100,8 +105,9 @@ must be removed from the desktop, rather than sending credentials to an unverifi
 
 | For             | You need                                                                              |
 | --------------- | ------------------------------------------------------------------------------------- |
-| Everything      | Node 20+, and Orchestrator running on your machine (desktop app, or the daemon from source)     |
-| Phone ↔ machine | Same Wi-Fi network for LAN, or a reachable HTTPS endpoint for remote access         |
+| Everything      | Node 20+; running agents needs either a paired Orchestrator daemon or the Android local runtime |
+| Mobile Android Linux runtime | Android 10+ on 64-bit ARM, Android SDK/NDK for builds, several GB of free storage for the installed rootfs and packages |
+| Phone ↔ machine | Same Wi-Fi network for LAN, or a reachable HTTPS endpoint for remote access |
 | iOS build       | macOS, Xcode 16+, an Apple ID (a free one gives a 7-day signing profile), a USB cable |
 | Android build   | Android Studio (SDK + platform-tools for `adb`), a USB cable                          |
 

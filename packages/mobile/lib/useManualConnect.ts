@@ -16,6 +16,8 @@ import { IncompatibleHostVersionError } from "./race";
 
 export type ManualConnectProps = {
 	onConnected: () => void;
+	initialConfig?: Partial<ServerConfig>;
+	initialName?: string;
 	/** Told when a connect or save starts and ends, so the route can hold its sheet. */
 	onBusyChange?: (busy: boolean) => void;
 	editingHost?: Host;
@@ -39,15 +41,15 @@ export type ManualConnectFailure = {
  * typing fallback behind the QR scanner, also reused to edit a pairing. The
  * legacy mux port is unused against the Go daemon, so it stays hidden.
  */
-export function useManualConnect({ onConnected, onBusyChange, editingHost, editingEndpointIndex = 0 }: ManualConnectProps) {
+export function useManualConnect({ onConnected, onBusyChange, editingHost, editingEndpointIndex = 0, initialConfig, initialName }: ManualConnectProps) {
 	// New pairings start blank, the port too: an empty port follows the address
 	// (443 for TLS, the Connect Mobile port otherwise). Editing preloads only the
 	// pairing the user selected, and an unchanged address keeps how it connects.
 	const saved = editingHost?.endpoints[editingEndpointIndex];
 	const [cfg, setCfg] = useState<ServerConfig>(() => saved && editingHost
 		? configForEndpoint(saved, editingHost.token, editingHost.id)
-		: { ...DEFAULT_CONFIG, httpPort: "", password: editingHost?.token ?? "" });
-	const [machineName, setMachineName] = useState(editingHost?.name ?? "");
+		: { ...DEFAULT_CONFIG, ...(initialConfig ?? {}), httpPort: initialConfig?.httpPort ?? "", password: initialConfig?.password ?? "" });
+	const [machineName, setMachineName] = useState(editingHost?.name ?? initialName ?? "");
 	const [busy, setBusy] = useState(false);
 	useEffect(() => { onBusyChange?.(busy); }, [busy, onBusyChange]);
 	const [failure, setFailure] = useState<ManualConnectFailure | null>(null);

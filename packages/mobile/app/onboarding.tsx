@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useIsFocused, useNavigation, useRouter } from "expo-router";
-import { Alert, Image, StyleSheet, Text, View } from "react-native";
+import { Alert, Image, Platform, StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming, type SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { loadAccount, signInToAccount, useAccountState, type Account } from "../lib/account";
@@ -124,7 +124,7 @@ export default function OnboardingScreen() {
 			<View style={styles.hero}>
 				<PairingPicture />
 				<Text accessibilityRole="header" style={styles.title}>Your agents, in your pocket</Text>
-				<Text style={styles.lede}>Pair with your computer or cloud to watch and steer your agents from anywhere.</Text>
+				<Text style={styles.lede}>{Platform.OS === "android" ? "Pair with a computer, sign in to Cloud, or run an agent on this phone." : "Pair with your computer or cloud to watch and steer your agents from anywhere."}</Text>
 			</View>
 
 			{/* Where the thumb already is. */}
@@ -134,6 +134,15 @@ export default function OnboardingScreen() {
 				onPress={() => router.push("/pair?from=onboarding")}
 				style={styles.cta}
 			/>
+			{Platform.OS === "android" ? (
+				<Button
+					title="Run on this phone"
+					icon="terminal"
+					variant="secondary"
+					onPress={() => router.push({ pathname: "/settings/runtime", params: { from: "onboarding" } })}
+					style={[styles.cta, styles.signIn]}
+				/>
+			) : null}
 			<Button
 				title={waitingForBrowser ? "Continue signing in" : "Sign in"}
 				variant="ghost"

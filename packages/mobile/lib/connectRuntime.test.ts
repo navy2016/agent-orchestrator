@@ -71,6 +71,15 @@ describe("runtimeConnectDeps", () => {
 		});
 	});
 
+	it("keeps the same-phone loopback endpoint when refreshing LAN addresses", async () => {
+		const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ endpoints: [{ kind: "lan", host: "192.168.1.10", port: 3011, secure: false }] }) });
+		vi.stubGlobal("fetch", fetch);
+		await expect(runtimeConnectDeps().refreshEndpoints({ ...config, host: "127.0.0.1", hostId: "h_local" })).resolves.toEqual([
+			{ kind: "lan", host: "127.0.0.1", port: 3011, secure: false },
+			{ kind: "lan", host: "192.168.1.10", port: 3011, secure: false },
+		]);
+	});
+
 	// The refresh runs inside launch resolution, after the race already found a
 	// working endpoint. A hung request on a slow network must not hold the app
 	// in "connecting" for as long as the OS lets it hang.

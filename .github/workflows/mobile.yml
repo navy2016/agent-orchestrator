@@ -1,11 +1,15 @@
 name: Mobile
 
-# Typechecks the Expo mobile app. Without this, changes under packages/mobile
-# (e.g. the push-notification client) shipped with no CI coverage — the existing
-# frontend/go workflows don't touch this package.
-
 on:
   workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [feat/android-in-app-linux-runtime]
+    paths:
+      - packages/mobile/**
+      - backend/**
+      - go.work*
+      - .github/workflows/mobile.yml
 
 permissions:
   contents: read
@@ -22,11 +26,10 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
           cache-dependency-path: packages/mobile/package-lock.json
 
-      # .npmrc pins legacy-peer-deps for this package; npm ci honors it.
       - run: npm ci
 
       - name: Typecheck
@@ -34,3 +37,62 @@ jobs:
 
       - name: Unit tests
         run: npm test
+
+  android:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CI: "true"
+      EXPO_NO_TELEMETRY: "1"
+      AO_ANDROID_RUNTIME_PREVIEW: "1"
+      SENTRY_DISABLE_AUTO_UPLOAD: "true"
+    defaults:
+      run:
+        working-directory: packages/mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: packages/mobile/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: 1.27.4
+          cache-dependency-path: backend/go.sum
+
+      - run: npm ci
+
+      - name: Android SDK and NDK
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006"
+
+      - name: Standalone ARM64 APK
+        run: |
+          npx expo prebuild --platform android --no-install
+          cd android
+          ./gradlew --no-daemon --max-workers=2 :app:assembleRelease -PreactNativeArchitectures=arm64-v8a
+
+      - name: Verify bundled application and runtime
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          unzip -Z1 "$apk" > /tmp/ao-mobile-apk-entries
+          grep -Fx assets/index.android.bundle /tmp/ao-mobile-apk-entries
+          grep -Fx assets/ao-linux-arm64 /tmp/ao-mobile-apk-entries
+          grep -Fx assets/tawcroot-LICENSE.MIT /tmp/ao-mobile-apk-entries
+          grep -Fx lib/arm64-v8a/libtawcroot.so /tmp/ao-mobile-apk-entries
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ao-android-local-runtime-arm64
+          path: packages/mobile/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error

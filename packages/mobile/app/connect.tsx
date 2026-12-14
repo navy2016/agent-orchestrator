@@ -7,6 +7,8 @@ import { loadAccount } from "../lib/account";
 import { syncAccountHosts, unignoreAccountHost } from "../lib/accountHosts";
 import { releaseSheetResult, takeSheetResult } from "../lib/sheetResult";
 import { backOr } from "../lib/backNavigation";
+import { completeOnboarding } from "../lib/onboardingNavigation";
+import { takePendingLocalRuntimeConnection } from "../lib/localRuntimeConnection";
 import { Spinner } from "../lib/Spinner";
 import { useApp } from "../lib/store";
 import { MOBILE_EVENTS } from "../lib/telemetry/events";
@@ -18,8 +20,9 @@ import { EmptyState } from "../lib/ui";
 export default function ConnectRoute() {
 	const router = useRouter();
 	const navigation = useNavigation();
-	const { resultKey, hostId, from } = useLocalSearchParams<{ resultKey?: string; hostId?: string; from?: string }>();
+	const { resultKey, hostId, from, local } = useLocalSearchParams<{ resultKey?: string; hostId?: string; from?: string; local?: string }>();
 	const { config, currentHostId, reloadConfig } = useApp();
+	const [localConfig] = useState(() => local === "1" ? takePendingLocalRuntimeConnection() : null);
 	const [editingHost, setEditingHost] = useState<Host | null | undefined>(hostId === undefined ? null : undefined);
 	const [busy, setBusy] = useState(false);
 	// The page's bar carries the title, known from the link before the machine
@@ -28,8 +31,8 @@ export default function ConnectRoute() {
 	// right. A connect that has started can't be called back, so while one runs
 	// the edge swipe is held, and the form disables its way back.
 	const header = useMemo(() => (
-		<Stack.Screen options={{ title: hostId === undefined ? "Connect manually" : "Edit connection", headerBackVisible: false }} />
-	), [hostId]);
+		<Stack.Screen options={{ title: local === "1" ? "Connect this phone" : hostId === undefined ? "Connect manually" : "Edit connection", headerBackVisible: false }} />
+	), [hostId, local]);
 	useEffect(() => {
 		if (!busy) return;
 		navigation.setOptions({ gestureEnabled: false });
@@ -44,6 +47,7 @@ export default function ConnectRoute() {
 		return () => { current = false; };
 	}, [hostId]);
 
+	if (local === "1" && !localConfig) return <>{header}<EmptyState icon="smartphone" title="Local connection is unavailable" message="Enable the authenticated mobile API from the on-device runtime settings first." /></>;
 	if (editingHost === undefined) return <>{header}<View style={styles.center}><Spinner size="large" accessibilityLabel="Loading machine" /></View></>;
 	if (hostId !== undefined && !editingHost) return <>{header}<EmptyState icon="disconnected" title="Machine not found" message="This machine is no longer paired." /></>;
 	const activeEndpointIndex = editingHost && editingHost.id === currentHostId
@@ -56,6 +60,8 @@ export default function ConnectRoute() {
 			<ManualConnectSheet
 				editingHost={editingHost ?? undefined}
 				editingEndpointIndex={activeEndpointIndex < 0 ? 0 : activeEndpointIndex}
+				initialConfig={local === "1" ? localConfig ?? undefined : undefined}
+				initialName={local === "1" ? "This phone" : undefined}
 				onBusyChange={setBusy}
 				onScanInstead={() => backOr(router)}
 				onConnected={() => {
@@ -76,11 +82,21 @@ export default function ConnectRoute() {
 						}
 					}).catch(() => {});
 					const done = takeSheetResult<void>(resultKey);
-					if (editingHost) void reloadConfig().catch(() => {});
-					// Left while it connected (Android's system back still works):
-					// going back again would pop the screen under it, and the
-					// opener's callback was already released. The form lets go of
-					// the page itself once this returns.
+					if (editingHost && local !== "1") void reloadConfig().catch(() => {});
+					if (local === "1") {
+						const finish = () => {
+							if (!navigation.isFocused()) return;
+							if (from === "onboarding") {
+								mobileTelemetry()?.capture(MOBILE_EVENTS.onboardingCompleted);
+								completeOnboarding(navigation);
+							} else {
+								backOr(router);
+							}
+							done?.();
+						};
+						void reloadConfig().then(finish).catch(() => {});
+						return;
+					}
 					if (!navigation.isFocused()) return;
 					backOr(router);
 					done?.();

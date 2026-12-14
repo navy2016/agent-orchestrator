@@ -11,7 +11,7 @@
 import { type ConnectDeps, connectHost, type ConnectResult } from "./connect";
 import { deviceTokenConnectDeps } from "./deviceTokenRuntime";
 import type { ServerConfig } from "./config";
-import { type Endpoint, endpointBaseUrl } from "./endpoints";
+import { type Endpoint, endpointBaseUrl, endpointKey } from "./endpoints";
 import { noteRequestAnswered } from "./answeredRequests";
 import { shouldRetryProbe, TUNNEL_PROBE_RETRY_DELAY_MS } from "./probeRetry";
 import { adoptHostIdentity, endpointRevisionOf, findHost, touchHost, updateHostEndpoints } from "./hosts";
@@ -197,7 +197,11 @@ export async function fetchAdvertisedEndpoints(config: ServerConfig): Promise<En
 			throw new EndpointRefreshError(res.status, typeof body?.code === "string" ? body.code : undefined);
 		}
 		const body = (await res.json()) as { endpoints?: Endpoint[] };
-		return body.endpoints ?? [];
+		const endpoints = body.endpoints ?? [];
+		const host = config.host.replace(/^\[|\]$/g, "");
+		if (host !== "127.0.0.1" && host !== "::1" && host !== "localhost") return endpoints;
+		const local: Endpoint = { kind: "lan", host: config.host, port: Number(config.httpPort), secure: !!config.secure };
+		return [local, ...endpoints.filter((endpoint) => endpointKey(endpoint) !== endpointKey(local))];
 	});
 }
 

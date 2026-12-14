@@ -1,0 +1,46 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'ao.mobile'
+version = '1.0.0'
+
+android {
+  namespace "ao.mobile.localruntime"
+  ndkVersion rootProject.ext.ndkVersion
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+
+  sourceSets {
+    main {
+      jniLibs.srcDir(layout.buildDirectory.dir('generated/local-runtime/jniLibs'))
+      assets.srcDir(layout.buildDirectory.dir('generated/local-runtime/assets'))
+    }
+  }
+}
+
+dependencies {
+  implementation 'org.apache.commons:commons-compress:1.28.0'
+  implementation 'org.tukaani:xz:1.10'
+}
+
+def runtimeOutput = layout.buildDirectory.dir('generated/local-runtime')
+tasks.register('buildLocalRuntime', Exec) {
+  commandLine 'bash', file('../scripts/build-local-runtime.sh').absolutePath, runtimeOutput.get().asFile.absolutePath
+  doFirst {
+    environment 'ANDROID_NDK_HOME', android.ndkDirectory.absolutePath
+  }
+  outputs.dir(runtimeOutput)
+  inputs.files(fileTree('../../../../../backend') {
+    include '**/*.go', 'go.mod', 'go.sum'
+  })
+  inputs.dir(file('../scripts'))
+  inputs.files(file('../../../../../go.work'), file('../../../../../go.work.sum'))
+}
+
+tasks.named('preBuild').configure {
+  dependsOn tasks.named('buildLocalRuntime')
+}

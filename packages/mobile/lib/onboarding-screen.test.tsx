@@ -17,11 +17,13 @@ const fixtures = vi.hoisted(() => ({
 	push: vi.fn(),
 	listeners: new Set<() => void>(),
 	focused: true,
+	platform: "ios" as "ios" | "android",
 }));
 const host = vi.hoisted(() => (name: string) => ({ children, ...props }: { children?: ReactNode }) => createElement(name, props, children));
 vi.mock("react-native", () => ({
 	Alert: { alert: fixtures.alert },
 	Image: host("Image"),
+	Platform: { get OS() { return fixtures.platform; } },
 	StyleSheet: { create: <T,>(styles: T) => styles },
 	Text: host("Text"),
 	View: host("View"),
@@ -91,6 +93,7 @@ beforeEach(() => {
 	fixtures.hosts = [];
 	fixtures.cloud = false;
 	fixtures.focused = true;
+	fixtures.platform = "ios";
 	for (const mock of [fixtures.sync, fixtures.reloadConfig, fixtures.complete, fixtures.alert, fixtures.push]) mock.mockClear();
 	fixtures.loadAccount.mockReset().mockImplementation(async () => fixtures.stored);
 	fixtures.signIn.mockReset();
@@ -121,6 +124,15 @@ it("stays put while signed out", async () => {
 	await mount();
 	expect(fixtures.loadAccount).not.toHaveBeenCalled();
 	expect(fixtures.complete).not.toHaveBeenCalled();
+});
+
+it("offers the on-device Linux runtime on Android onboarding", async () => {
+	fixtures.platform = "android";
+	await mount();
+	const local = renderer!.root.findAll((node) => (node.type as unknown) === "Button" && node.props.title === "Run on this phone")[0];
+	expect(local).toBeDefined();
+	act(() => local!.props.onPress());
+	expect(fixtures.push).toHaveBeenCalledWith({ pathname: "/settings/runtime", params: { from: "onboarding" } });
 });
 
 // An Android sign-in finished from its browser callback, or any other way

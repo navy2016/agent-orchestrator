@@ -314,6 +314,18 @@ export default function SettingsScreen() {
 					<SettingsButtonRow icon="addMachine" label="Add a machine" onPress={() => router.navigate("/pair")} testID="settings-add-machine" />
 				</SettingsSection>
 
+				{Platform.OS === "android" ? (
+					<SettingsSection title="On-device">
+						<SettingsLinkRow
+							icon="device"
+							label="Engine and runtime environment"
+							value="Ubuntu 24.04"
+							onPress={() => router.push("/settings/runtime")}
+							testID="settings-local-runtime"
+						/>
+					</SettingsSection>
+				) : null}
+
 				<SettingsSection title="Preferences">
 					<AppearanceRow />
 					<ColorThemeRow />
